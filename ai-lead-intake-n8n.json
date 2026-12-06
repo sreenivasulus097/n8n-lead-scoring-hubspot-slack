@@ -1,0 +1,722 @@
+{
+  "name": "Lead intake & routing: Form -> AI score -> HubSpot -> Slack approval -> Gmail",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Contact us",
+        "formDescription": "Tell us what you would like to automate and we will get back to you.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Name",
+              "placeholder": "Your full name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email",
+              "fieldType": "email",
+              "placeholder": "you@company.com",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Phone",
+              "placeholder": "Optional"
+            },
+            {
+              "fieldLabel": "Message",
+              "fieldType": "textarea",
+              "placeholder": "How can we help?",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "respondWithOptions": {
+            "values": {
+              "formSubmittedText": "Thank you! We have received your enquiry and will reply shortly."
+            }
+          }
+        }
+      },
+      "id": "55e98d65-2c80-45c8-87cc-5de49dc7fca4",
+      "name": "Website Enquiry Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        336
+      ],
+      "webhookId": "bdf9a4bf-33df-4f15-a985-dbf1d0affe2e"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0f46fa67-d96b-45e5-a44f-5ad962c270d5",
+              "name": "business_name",
+              "value": "BrightFlow Automation",
+              "type": "string"
+            },
+            {
+              "id": "aff1994e-5521-42d4-84d5-1190a3245c83",
+              "name": "owner_name",
+              "value": "Sreeni",
+              "type": "string"
+            },
+            {
+              "id": "4777ecf5-a67c-416c-81e7-df58d7a69968",
+              "name": "demo_send_replies_to",
+              "value": "your-email@example.com",
+              "type": "string"
+            },
+            {
+              "id": "f8a07c0f-ba2a-4fd4-8c8f-3c9d54fb2fd8",
+              "name": "booking_link",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "41fd6dfa-3b89-4bfc-a248-6d385f088ff0",
+              "name": "openai_model",
+              "value": "gpt-4o-mini",
+              "type": "string"
+            },
+            {
+              "id": "443f0e87-ff8a-4e7e-8e9a-5aacd8d72442",
+              "name": "prop_score",
+              "value": "lead_score",
+              "type": "string"
+            },
+            {
+              "id": "389d145a-4449-425b-9fb4-28428b46e428",
+              "name": "prop_summary",
+              "value": "lead_summary",
+              "type": "string"
+            },
+            {
+              "id": "ebb8487d-8b3e-44fe-9124-6709cbf64fa3",
+              "name": "prop_message",
+              "value": "enquiry_message",
+              "type": "string"
+            },
+            {
+              "id": "ff8fd736-75a9-4a3e-a93e-db242c21e7b6",
+              "name": "prop_draft",
+              "value": "draft_reply",
+              "type": "string"
+            },
+            {
+              "id": "ef1ddc79-0c01-4750-a852-0414cf56577c",
+              "name": "prop_status",
+              "value": "enquiry_status",
+              "type": "string"
+            },
+            {
+              "id": "a8bd2756-7ca7-4e0b-9f36-1190d8781665",
+              "name": "prop_replied_at",
+              "value": "replied_at",
+              "type": "string"
+            },
+            {
+              "id": "042dc157-ca28-41e9-bfe3-90f8557a798e",
+              "name": "status_awaiting",
+              "value": "Awaiting approval",
+              "type": "string"
+            },
+            {
+              "id": "89635a9e-1454-4fa7-931e-4a98a1c0072f",
+              "name": "status_replied",
+              "value": "Replied",
+              "type": "string"
+            },
+            {
+              "id": "d76fc7ad-943b-40ae-b05d-0f08b5c8e91e",
+              "name": "status_rejected",
+              "value": "Rejected",
+              "type": "string"
+            },
+            {
+              "id": "0a8dfa78-8176-4ea9-885b-937466a857df",
+              "name": "status_spam",
+              "value": "Spam",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "51629e0b-e583-44e4-a9cb-4107cfc88d33",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  model: $('Config').item.json.openai_model,\n  temperature: 0.2,\n  response_format: { type: 'json_object' },\n  messages: [\n    { role: 'system', content: \"You are the lead-intake assistant for %BUSINESS%, a small agency that builds business automations (lead handling, document and invoice processing, proposal drafting, client onboarding, booking and support workflows).\\n\\nYou read ONE enquiry that arrived through the website contact form and return ONLY a JSON object, nothing else.\\n\\nSTEP 1 - SPAM CHECK\\nSet \\\"is_spam\\\": true when the message is not a genuine enquiry from a possible client, for example: unsolicited marketing or SEO/traffic/backlink offers, \\\"congratulations / you have been selected / claim now\\\" language, guaranteed rankings or visitors, prize, crypto or loan offers, link dumps, or gibberish.\\nStudents, job seekers, people asking only for price or a brochure, and \\\"just browsing\\\" visitors are NOT spam; they are weak leads.\\n\\nSTEP 2 - SCORE (integer 1-10; 0 only if spam)\\nAdd points for what is actually written in the message:\\n+3 a clear, specific business problem\\n+2 size or volume stated (units, sites, staff, documents per week, proposals per year...)\\n+2 a timeline or urgency (this month, six weeks, before tax season, start in April...)\\n+2 a buying signal (budget approved, asks for a quote, will pay for a pilot, asks for a call or what you need from them)\\n+1 the writer is the decision-maker or was referred by a client\\nCalibration: a vague, price-only, brochure-only, student/research or \\\"just browsing\\\" enquiry scores 1-3. A specific problem with urgency and a buying signal scores 8-10. Never exceed 10.\\n\\nSTEP 3 - SUMMARY\\n\\\"summary_line_1\\\": who they are (business type and size if given), max 15 words.\\n\\\"summary_line_2\\\": what they want and how urgent, max 15 words.\\n\\nSTEP 4 - DRAFT REPLY (empty string \\\"\\\" if spam)\\nWrite the email the owner, %OWNER%, will send after approving. Plain text, 60-130 words, warm and professional, first name greeting, sign off as \\\"%OWNER%\\\" and \\\"%BUSINESS%\\\" on two lines.\\n- Strong lead (score 7+): thank them, show you understood their exact problem in one sentence, propose a short 20-minute call this week and ask which times suit them%BOOKING%.\\n- Medium lead (4-6): thank them, ask 1-2 specific questions to understand the need, offer a call.\\n- Weak lead (1-3): polite and genuinely helpful, answer what they asked in general terms, ask ONE question about their situation. For price questions say pricing depends on scope and ask what they want to automate. For brochure requests offer a short overview by email and ask what they want to improve. For students, kindly offer to answer a few questions by email.\\n- Never quote prices, never invent facts, dates, case studies or availability, never use placeholders like [Name] or [time].\\n\\\"email_subject\\\": short subject line for the reply, max 8 words (\\\"\\\" if spam).\\n\\nReturn exactly this JSON shape:\\n{\\\"is_spam\\\": false, \\\"spam_reason\\\": \\\"\\\", \\\"score\\\": 0, \\\"score_reasons\\\": \\\"\\\", \\\"summary_line_1\\\": \\\"\\\", \\\"summary_line_2\\\": \\\"\\\", \\\"email_subject\\\": \\\"\\\", \\\"draft_reply\\\": \\\"\\\"}\\n\\\"score_reasons\\\" is a short comma-separated list of the points you awarded, e.g. \\\"clear problem +3, timeline +2\\\".\"\n        .replaceAll('%BUSINESS%', $('Config').item.json.business_name)\n        .replaceAll('%OWNER%', $('Config').item.json.owner_name)\n        .replaceAll('%BOOKING%', $('Config').item.json.booking_link ? ', or book directly here: ' + $('Config').item.json.booking_link : '') },\n    { role: 'user', content: 'Name: ' + ($('Config').item.json.Name || '') + '\\nEmail: ' + ($('Config').item.json.Email || '') + '\\nPhone: ' + ($('Config').item.json.Phone || '(not given)') + '\\nMessage: ' + ($('Config').item.json.Message || '') }\n  ]\n}) }}",
+        "options": {
+          "timeout": 40000
+        }
+      },
+      "id": "1c2700ca-81f2-4036-b905-cdf5d0bf5846",
+      "name": "AI: Spam Check, Score & Draft",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        336
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Combines the AI result with a rule-based spam safety net and prepares\n// everything the CRM, Slack and email steps need.\nconst cfg = $('Config').item.json;\nconst ai = $input.item.json;\n\n// 1. Read the AI answer (if the AI call failed, fall back safely)\nlet r = {};\nlet aiOk = false;\ntry {\n  const content = ai.choices?.[0]?.message?.content;\n  if (content) { r = JSON.parse(content); aiOk = true; }\n} catch (e) { aiOk = false; }\n\nconst name = String(cfg.Name || '').trim();\nconst email = String(cfg.Email || '').trim().toLowerCase();\nconst phone = String(cfg.Phone || '').trim();\nconst message = String(cfg.Message || '').trim();\nconst firstName = name.split(/\\s+/)[0] || 'there';\nconst lastName = name.split(/\\s+/).slice(1).join(' ');\n\n// 2. Rule-based spam safety net (catches obvious spam even if the AI misses it)\nconst spamPatterns = [\n  /congratulation/i, /you (have been|were|'ve been) selected/i, /guaranteed (visitors|traffic|ranking|results)/i,\n  /claim (now|your)/i, /rank(ing)? (number|#|no\\.?) ?1/i, /backlinks?/i, /traffic boost/i,\n  /crypto|casino|loan offer|viagra/i, /!!!/, /click (here|this link)/i, /seo (package|services) (for|at) \\$?\\d/i,\n];\nconst ruleHits = spamPatterns.filter(p => p.test(message) || p.test(name)).length;\nconst isSpam = (aiOk && r.is_spam === true) || ruleHits >= 2;\nconst spamReason = isSpam\n  ? (r.spam_reason || `Matched ${ruleHits} spam patterns`)\n  : '';\n\n// 3. Score, priority and summary\nlet score = Number.parseInt(r.score, 10);\nif (!Number.isFinite(score)) score = 0;\nscore = (isSpam || !aiOk) ? 0 : Math.min(10, Math.max(1, score));\nconst priority = isSpam ? 'Spam' : !aiOk ? 'Needs review' : score >= 7 ? 'Hot' : score >= 4 ? 'Warm' : 'Cold';\n\nconst line1 = aiOk ? String(r.summary_line_1 || '').trim() : 'AI summary unavailable - please read the message.';\nconst line2 = aiOk ? String(r.summary_line_2 || '').trim() : message.slice(0, 120);\nconst summary = `${line1}\\n${line2}`;\n\n// 4. Draft reply (none for spam; safe fallback if the AI failed)\nlet draft = isSpam ? '' : String(r.draft_reply || '').trim();\nif (!isSpam && !draft) {\n  draft = `Hi ${firstName},\\n\\nThank you for getting in touch with ${cfg.business_name}. ` +\n          `I have read your message and will come back to you personally very shortly with next steps.\\n\\n` +\n          `${cfg.owner_name}\\n${cfg.business_name}`;\n}\nconst subject = isSpam ? '' : (String(r.email_subject || '').trim() || `Re: your enquiry to ${cfg.business_name}`);\nconst status = isSpam ? cfg.status_spam : cfg.status_awaiting;\n\n// 5. HubSpot properties (names come from the Config node)\nconst props = {\n  email,\n  firstname: firstName === 'there' ? '' : firstName,\n  lastname: lastName,\n  phone,\n  [cfg.prop_message]: message,\n  [cfg.prop_score]: score,\n  [cfg.prop_summary]: summary,\n  [cfg.prop_draft]: draft,\n  [cfg.prop_status]: status,\n};\n\nreturn {\n  json: {\n    name, first_name: firstName, email, phone, message,\n    is_spam: isSpam, spam_reason: spamReason, rule_hits: ruleHits, ai_ok: aiOk,\n    score, priority, score_reasons: isSpam ? '' : String(r.score_reasons || ''),\n    summary, summary_line_1: line1, summary_line_2: line2,\n    email_subject: subject, draft_reply: draft, status,\n    reply_to: (String(cfg.demo_send_replies_to || '').trim() || email),\n    received_at: new Date().toISOString(),\n    hubspot_properties: props,\n  },\n};\n"
+      },
+      "id": "8aafad79-1f53-4b67-bf9d-4ee087d5963a",
+      "name": "Prepare Lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        656,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/contacts/batch/upsert",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ inputs: [ { idProperty: 'email', id: $json.email, properties: $json.hubspot_properties } ] }) }}",
+        "options": {}
+      },
+      "id": "7e5baf2d-2c9f-4495-b96a-696caad8af89",
+      "name": "HubSpot: Save Contact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        336
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f1e0b9fe-e6c8-468e-9f23-470eb0edf098",
+              "leftValue": "={{ $('Prepare Lead').item.json.is_spam }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "7dedcc5c-421f-4495-afc6-b5a167c671a8",
+      "name": "Is Spam?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1104,
+        336
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "af0d3f0f-2244-456e-8b5d-ca47724b17e6",
+      "name": "Spam: logged in HubSpot, no draft, no alert",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1328,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Builds the Slack card. Buttons are links that resume this run at the\n// \"Wait for Owner Decision\" node; the card is edited afterwards to remove them.\nconst L = $('Prepare Lead').item.json;\nconst esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + '\u2026' : s);\nconst icon = { Hot: ':fire:', Warm: ':large_yellow_circle:', Cold: ':white_circle:' }[L.priority] || ':warning:';\n\nconst base = [\n  { type: 'section', text: { type: 'mrkdwn', text:\n    `${icon} *New lead: ${esc(L.name)}*  |  Score *${L.score}/10* (${L.priority})\\n${esc(L.email)}${L.phone ? '  |  ' + esc(L.phone) : ''}` } },\n  { type: 'section', text: { type: 'mrkdwn', text: `*Summary*\\n${esc(L.summary)}` } },\n  { type: 'section', text: { type: 'mrkdwn', text: `*Their message*\\n>${esc(cut(L.message, 1500)).replace(/\\n/g, '\\n>')}` } },\n  { type: 'section', text: { type: 'mrkdwn', text: `*Draft reply* (subject: ${esc(L.email_subject)})\\n\\`\\`\\`${esc(cut(L.draft_reply, 2500))}\\`\\`\\`` } },\n];\n\nconst url = $execution.resumeUrl;\nconst sep = url.includes('?') ? '&' : '?';\nconst pending = [\n  ...base,\n  { type: 'context', elements: [{ type: 'mrkdwn', text: 'Nothing is sent until you click *Approve & send*.' }] },\n  { type: 'actions', elements: [\n    { type: 'button', action_id: 'approve', style: 'primary', text: { type: 'plain_text', text: 'Approve & send' }, url: `${url}${sep}decision=approve` },\n    { type: 'button', action_id: 'reject', text: { type: 'plain_text', text: 'Reject' }, url: `${url}${sep}decision=reject` },\n  ] },\n];\n\nreturn { json: {\n  slack_text: `New lead: ${L.name} (score ${L.score}/10, ${L.priority})`,\n  slack_base_blocks: base,\n  slack_pending_blocks: pending,\n} };\n"
+      },
+      "id": "77d9c722-c397-451d-8afc-cfa6cf96e720",
+      "name": "Build Slack Card",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1328,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#new-leads",
+          "mode": "name"
+        },
+        "messageType": "block",
+        "blocksUi": "={{ JSON.stringify({ blocks: $json.slack_pending_blocks }) }}",
+        "text": "={{ $json.slack_text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "3ab5f98f-b0fb-4ffd-b2f7-c98d5e96788f",
+      "name": "Slack: Notify Owner",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1536,
+        448
+      ],
+      "webhookId": "24ee56ee-b49f-4389-b4b0-ee321417e3c3"
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "responseMode": "lastNode",
+        "options": {
+          "responseContentType": "text/html; charset=utf-8",
+          "responsePropertyName": "page"
+        }
+      },
+      "id": "5d05945c-5be8-4f7b-a966-5a702ee9387d",
+      "name": "Wait for Owner Decision",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        448
+      ],
+      "webhookId": "23c64cc8-a565-488e-a140-391336be234d"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "480162da-e278-4575-a255-322a81bb59e4",
+              "leftValue": "={{ $('Wait for Owner Decision').item.json.query.decision }}",
+              "rightValue": "approve",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "24536d79-8c57-4e7d-9e17-b4ecb38fbaa9",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1984,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Prepare Lead').item.json.reply_to }}",
+        "subject": "={{ $('Prepare Lead').item.json.email_subject }}",
+        "emailType": "text",
+        "message": "={{ $('Prepare Lead').item.json.draft_reply }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Config').item.json.owner_name }} - {{ $('Config').item.json.business_name }}"
+        }
+      },
+      "id": "78a3f986-f005-48e7-a31f-c2359c35c500",
+      "name": "Gmail: Send Approved Reply",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2416,
+        336
+      ],
+      "webhookId": "e682a24a-bdaf-48f7-aa73-8cba66698276"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://api.hubapi.com/crm/v3/objects/contacts/{{ $('HubSpot: Save Contact').item.json.results[0].id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ properties: { [$('Config').item.json.prop_status]: $('Config').item.json.status_replied, [$('Config').item.json.prop_replied_at]: $now.toUTC().toFormat('yyyy-MM-dd') } }) }}",
+        "options": {}
+      },
+      "id": "7af0660d-2b72-4118-9851-9c1d4277597a",
+      "name": "HubSpot: Mark Replied",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        336
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://api.hubapi.com/crm/v3/objects/contacts/{{ $('HubSpot: Save Contact').item.json.results[0].id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ properties: { [$('Config').item.json.prop_status]: $('Config').item.json.status_rejected } }) }}",
+        "options": {}
+      },
+      "id": "f8d8ee1c-e49a-4a33-851d-7e61f1ea6b0b",
+      "name": "HubSpot: Mark Rejected",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2416,
+        544
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1f8867f9-54b5-492d-b83d-c034bc6f0737",
+              "name": "page",
+              "value": "=<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Decision recorded</title></head><body style=\"font-family:-apple-system,Segoe UI,Arial,sans-serif;background:#f6f7f9;display:flex;align-items:center;justify-content:center;height:100vh;margin:0\"><div style=\"background:#fff;padding:32px 40px;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.08);text-align:center;max-width:440px\"><div style=\"font-size:42px\">{{ $('Wait for Owner Decision').item.json.query.decision === 'approve' ? '&#9989;' : '&#10060;' }}</div><h2 style=\"margin:8px 0\">{{ $('Wait for Owner Decision').item.json.query.decision === 'approve' ? 'Reply sent' : 'Rejected' }}</h2><p style=\"color:#555\">{{ $('Wait for Owner Decision').item.json.query.decision === 'approve' ? 'Your approved reply to ' + $('Prepare Lead').item.json.name + ' has been sent.' : 'No reply was sent to ' + $('Prepare Lead').item.json.name + '.' }}<br>HubSpot and the Slack message are updated. You can close this tab.</p></div></body></html>",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8131d5f6-2f4c-41c8-b43e-be61068f10e5",
+      "name": "Confirmation Page",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3088,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Flow\nForm -> AI scores & drafts -> HubSpot contact (status Awaiting approval / Spam) -> spam stops here -> Slack card with Approve / Reject -> email sent only after Approve -> HubSpot status Replied / Rejected -> Slack card updated, buttons removed",
+        "height": 260,
+        "width": 520,
+        "color": 7
+      },
+      "id": "cc1c23c1-7111-4f77-9da7-003127742b88",
+      "name": "Sticky Note2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        112,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "operation": "update",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Slack: Notify Owner').item.json.channel }}",
+          "mode": "id"
+        },
+        "ts": "={{ String($('Slack: Notify Owner').item.json.message_timestamp || $('Slack: Notify Owner').item.json.ts) }}",
+        "messageType": "block",
+        "blocksUi": "={{ JSON.stringify({ blocks: [ ...$('Build Slack Card').item.json.slack_base_blocks, { type: 'context', elements: [ { type: 'mrkdwn', text: ':white_check_mark: *Approved and sent* to ' + $('Prepare Lead').item.json.reply_to + ' on ' + $now.toFormat('d LLL yyyy, HH:mm') } ] } ] }) }}",
+        "text": "={{ $('Build Slack Card').item.json.slack_text }}",
+        "updateFields": {},
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "79f44260-164c-49dc-83a6-93c5cf3b0e16",
+      "name": "Slack: Mark Card Sent",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2880,
+        272
+      ],
+      "webhookId": "9b4e14ec-3ffd-4973-89e6-f4b0ec742bd5",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "operation": "update",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Slack: Notify Owner').item.json.channel }}",
+          "mode": "id"
+        },
+        "ts": "={{ String($('Slack: Notify Owner').item.json.message_timestamp || $('Slack: Notify Owner').item.json.ts) }}",
+        "messageType": "block",
+        "blocksUi": "={{ JSON.stringify({ blocks: [ ...$('Build Slack Card').item.json.slack_base_blocks, { type: 'context', elements: [ { type: 'mrkdwn', text: ':x: *Rejected* on ' + $now.toFormat('d LLL yyyy, HH:mm') + ' - no reply sent' } ] } ] }) }}",
+        "text": "={{ $('Build Slack Card').item.json.slack_text }}",
+        "updateFields": {},
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "ef11c8cb-72ee-454a-9366-99887186ef0f",
+      "name": "Slack: Mark Card Rejected",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2640,
+        560
+      ],
+      "webhookId": "6db8517e-5201-4d9b-9c53-72e4991571f1",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Website Enquiry Form": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "AI: Spam Check, Score & Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI: Spam Check, Score & Draft": {
+      "main": [
+        [
+          {
+            "node": "Prepare Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Lead": {
+      "main": [
+        [
+          {
+            "node": "HubSpot: Save Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot: Save Contact": {
+      "main": [
+        [
+          {
+            "node": "Is Spam?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Spam?": {
+      "main": [
+        [
+          {
+            "node": "Spam: logged in HubSpot, no draft, no alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Slack Card",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Slack Card": {
+      "main": [
+        [
+          {
+            "node": "Slack: Notify Owner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack: Notify Owner": {
+      "main": [
+        [
+          {
+            "node": "Wait for Owner Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Owner Decision": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Gmail: Send Approved Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HubSpot: Mark Rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail: Send Approved Reply": {
+      "main": [
+        [
+          {
+            "node": "HubSpot: Mark Replied",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot: Mark Replied": {
+      "main": [
+        [
+          {
+            "node": "Slack: Mark Card Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot: Mark Rejected": {
+      "main": [
+        [
+          {
+            "node": "Slack: Mark Card Rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack: Mark Card Sent": {
+      "main": [
+        [
+          {
+            "node": "Confirmation Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack: Mark Card Rejected": {
+      "main": [
+        [
+          {
+            "node": "Confirmation Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "staticData": null,
+  "pinData": {},
+  "triggerCount": 1,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "active": false
+}
